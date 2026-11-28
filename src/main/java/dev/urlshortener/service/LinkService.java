@@ -84,8 +84,17 @@ public class LinkService {
                         "Only HTTP and HTTPS URLs are allowed");
             }
 
-            if (uri.getHost() == null || uri.getHost().isBlank()) {
+            String host = uri.getHost();
+
+            if (host == null || host.isBlank()) {
                 throw new IllegalArgumentException("Invalid URL host");
+            }
+
+            if (host.equalsIgnoreCase("localhost")
+                    || host.equalsIgnoreCase("127.0.0.1")) {
+
+                throw new IllegalArgumentException(
+                        "You cannot shorten your own application URL");
             }
 
         } catch (URISyntaxException e) {
