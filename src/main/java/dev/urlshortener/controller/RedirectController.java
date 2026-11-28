@@ -2,15 +2,14 @@
 package dev.urlshortener.controller;
 
 import dev.urlshortener.config.RateLimitConfig;
-import dev.urlshortener.entity.ClickDaily;
 import dev.urlshortener.entity.Link;
-import dev.urlshortener.repository.ClickDailyRepository;
 import dev.urlshortener.repository.LinkRepository;
 
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -18,24 +17,27 @@ import org.springframework.web.bind.annotation.*;
 import java.net.URI;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.Map;
 
 @RestController
 public class RedirectController {
 
+    private static final String CLICK_STREAM = "click-events";
+
     private final LinkRepository linkRepository;
-    private final ClickDailyRepository clickDailyRepository;
     private final RedisTemplate<String, String> redisTemplate;
+    private final StringRedisTemplate stringRedisTemplate;
     private final RateLimitConfig rateLimitConfig;
 
     public RedirectController(
             LinkRepository linkRepository,
-            ClickDailyRepository clickDailyRepository,
             RedisTemplate<String, String> redisTemplate,
+            StringRedisTemplate stringRedisTemplate,
             RateLimitConfig rateLimitConfig) {
 
         this.linkRepository = linkRepository;
-        this.clickDailyRepository = clickDailyRepository;
         this.redisTemplate = redisTemplate;
+        this.stringRedisTemplate = stringRedisTemplate;
         this.rateLimitConfig = rateLimitConfig;
     }
 
@@ -66,23 +68,11 @@ public class RedirectController {
                     Duration.ofHours(24));
         }
 
-        link.setClickCount(link.getClickCount() + 1);
-        linkRepository.save(link);
-
-        LocalDate today = LocalDate.now();
-
-        ClickDaily dailyClick = clickDailyRepository
-                .findByLinkIdAndClickDate(link.getId(), today)
-                .orElseGet(() -> {
-                    ClickDaily newClick = new ClickDaily();
-                    newClick.setLink(link);
-                    newClick.setClickDate(today);
-                    newClick.setClickCount(0L);
-                    return newClick;
-                });
-
-        dailyClick.setClickCount(dailyClick.getClickCount() + 1);
-        clickDailyRepository.save(dailyClick);
+        stringRedisTemplate.opsForStream().add(
+                CLICK_STREAM,
+                Map.of(
+                        "linkId", link.getId().toString(),
+                        "clickDate", LocalDate.now().toString()));
 
         return ResponseEntity.status(HttpStatus.FOUND)
                 .location(URI.create(originalUrl))
