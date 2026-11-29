@@ -8,11 +8,13 @@ import dev.urlshortener.repository.LinkRepository;
 import io.github.bucket4j.Bucket;
 import jakarta.servlet.http.HttpServletRequest;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URI;
 import java.time.Duration;
@@ -31,7 +33,7 @@ public class RedirectController {
 
     public RedirectController(
             LinkRepository linkRepository,
-            RedisTemplate<String, String> redisTemplate,
+            @Qualifier("redisTemplate") RedisTemplate<String, String> redisTemplate,
             StringRedisTemplate stringRedisTemplate,
             RateLimitConfig rateLimitConfig) {
 
@@ -57,7 +59,8 @@ public class RedirectController {
         String originalUrl = redisTemplate.opsForValue().get(code);
 
         Link link = linkRepository.findByCode(code)
-                .orElseThrow(() -> new RuntimeException("Short URL not found"));
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "Short URL not found"));
 
         if (originalUrl == null) {
             originalUrl = link.getOriginalUrl();
