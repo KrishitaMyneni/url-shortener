@@ -12,7 +12,6 @@ import org.springframework.data.redis.connection.stream.ReadOffset;
 import org.springframework.data.redis.connection.stream.StreamOffset;
 import org.springframework.data.redis.connection.stream.StreamReadOptions;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -22,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 
 @Component
-@EnableScheduling
 public class ClickEventWorker {
 
     private static final String STREAM = "click-events";
@@ -51,6 +49,7 @@ public class ClickEventWorker {
     @Scheduled(fixedDelay = 1000)
     public void processClickEvents() {
 
+        // Create the Redis consumer group once.
         if (!groupCreated) {
             try {
                 redisTemplate.opsForStream().createGroup(
@@ -59,29 +58,43 @@ public class ClickEventWorker {
                         GROUP);
 
                 groupCreated = true;
+                System.out.println("REDIS STREAM GROUP CREATED");
 
             } catch (Exception e) {
 
-                if (e.getMessage() != null
-                        && e.getMessage().contains("BUSYGROUP")) {
+                if (isBusyGroup(e)) {
                     groupCreated = true;
+                    System.out.println("REDIS STREAM GROUP ALREADY EXISTS");
                 } else {
+                    System.err.println("REDIS STREAM GROUP ERROR:");
+                    e.printStackTrace();
                     return;
                 }
             }
         }
 
-        List<MapRecord<String, Object, Object>> records = redisTemplate.opsForStream().read(
-                Consumer.from(GROUP, CONSUMER),
-                StreamReadOptions.empty().count(100),
-                StreamOffset.create(
-                        STREAM,
-                        ReadOffset.lastConsumed()));
+        // Read new click events.
+        List<MapRecord<String, Object, Object>> records;
+
+        try {
+            records = redisTemplate.opsForStream().read(
+                    Consumer.from(GROUP, CONSUMER),
+                    StreamReadOptions.empty().count(100),
+                    StreamOffset.create(
+                            STREAM,
+                            ReadOffset.lastConsumed()));
+
+        } catch (Exception e) {
+            System.err.println("REDIS STREAM READ ERROR:");
+            e.printStackTrace();
+            return;
+        }
 
         if (records == null || records.isEmpty()) {
             return;
         }
 
+        // Process each click event.
         for (MapRecord<String, Object, Object> record : records) {
 
             try {
@@ -96,7 +109,7 @@ public class ClickEventWorker {
                 transactionTemplate.executeWithoutResult(status -> {
 
                     Link link = linkRepository.findById(linkId)
-                            .orElseThrow(() -> new RuntimeException("Link not found"));
+                            .orElseThrow(() -> new RuntimeException("Link not found: " + linkId));
 
                     link.setClickCount(link.getClickCount() + 1);
                     linkRepository.save(link);
@@ -117,16 +130,38 @@ public class ClickEventWorker {
                     clickDailyRepository.save(dailyClick);
                 });
 
+                // Acknowledge only after successful database processing.
                 redisTemplate.opsForStream().acknowledge(
                         STREAM,
                         GROUP,
                         record.getId());
 
+                System.out.println(
+                        "CLICK EVENT PROCESSED: " + record.getId());
+
             } catch (Exception e) {
                 System.err.println(
-                        "CLICK EVENT PROCESSING FAILED: "
-                                + e.getMessage());
+                        "CLICK EVENT PROCESSING FAILED:");
+                e.printStackTrace();
             }
         }
+    }
+
+    // BUSYGROUP can be nested inside Spring's Redis exception.
+    private boolean isBusyGroup(Throwable exception) {
+
+        Throwable cause = exception;
+
+        while (cause != null) {
+
+            if (cause.getMessage() != null
+                    && cause.getMessage().contains("BUSYGROUP")) {
+                return true;
+            }
+
+            cause = cause.getCause();
+        }
+
+        return false;
     }
 }

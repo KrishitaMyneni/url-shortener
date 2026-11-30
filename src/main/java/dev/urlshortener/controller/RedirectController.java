@@ -49,9 +49,11 @@ public class RedirectController {
             HttpServletRequest request) {
 
         String ipAddress = request.getRemoteAddr();
+        System.out.println("REDIRECT REQUEST IP: " + ipAddress);
 
         Bucket bucket = rateLimitConfig.resolveRedirectBucket(ipAddress);
 
+        System.out.println("REDIRECT TOKENS LEFT: " + bucket.getAvailableTokens());
         if (!bucket.tryConsume(1)) {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).build();
         }
