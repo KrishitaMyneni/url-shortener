@@ -252,4 +252,4 @@ GitHub: [KrishitaMyneni](https://github.com/KrishitaMyneni)
 
 ---
 
-⭐ If you find this project interesting, feel free to star and explore the repository!
+⭐ If you find this project interesting, feel free to explore the repository!
