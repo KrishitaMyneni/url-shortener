@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -19,6 +18,8 @@ type TopLink = {
   clickCount: number;
 };
 
+const API_URL = "https://url-shortener-n9nu.onrender.com";
+
 export default function Home() {
   const [url, setUrl] = useState("");
   const [customCode, setCustomCode] = useState("");
@@ -29,26 +30,47 @@ export default function Home() {
   const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
   const [topLinks, setTopLinks] = useState<TopLink[]>([]);
 
+  // Load Top 10 immediately and refresh every 3 seconds.
+  useEffect(() => {
+    async function refreshTopLinks() {
+      try {
+        const response = await fetch(
+          `${API_URL}/api/stats/top?limit=10`,
+          { cache: "no-store" }
+        );
+
+        if (response.ok) {
+          const data = await response.json();
+          setTopLinks(data.value ?? data);
+        }
+      } catch {
+        // Keep the last successfully loaded leaderboard.
+      }
+    }
+
+    refreshTopLinks();
+
+    const interval = setInterval(refreshTopLinks, 3000);
+
+    return () => clearInterval(interval);
+  }, []);
+
+  // Refresh individual link analytics after a link is created.
   useEffect(() => {
     if (!stats?.code) return;
 
     async function refreshStats() {
       try {
-        const [totalResponse, dailyResponse, topResponse] =
-          await Promise.all([
-            fetch(
-              `https://url-shortener-n9nu.onrender.com/api/links/${stats!.code}/stats`,
-              { cache: "no-store" }
-            ),
-            fetch(
-              `https://url-shortener-n9nu.onrender.com/api/links/${stats!.code}/daily-stats`,
-              { cache: "no-store" }
-            ),
-            fetch(
-              "https://url-shortener-n9nu.onrender.com/api/stats/top?limit=10",
-              { cache: "no-store" }
-            ),
-          ]);
+        const [totalResponse, dailyResponse] = await Promise.all([
+          fetch(
+            `${API_URL}/api/links/${stats!.code}/stats`,
+            { cache: "no-store" }
+          ),
+          fetch(
+            `${API_URL}/api/links/${stats!.code}/daily-stats`,
+            { cache: "no-store" }
+          ),
+        ]);
 
         if (totalResponse.ok) {
           const data = await totalResponse.json();
@@ -62,11 +84,6 @@ export default function Home() {
         if (dailyResponse.ok) {
           const data = await dailyResponse.json();
           setDailyStats(data);
-        }
-
-        if (topResponse.ok) {
-          const data = await topResponse.json();
-          setTopLinks(data.value ?? data);
         }
       } catch {
         // Keep the last successfully loaded statistics.
@@ -88,7 +105,7 @@ export default function Home() {
     setDailyStats([]);
 
     try {
-      const response = await fetch("https://url-shortener-n9nu.onrender.com/api/links", {
+      const response = await fetch(`${API_URL}/api/links`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -111,7 +128,6 @@ export default function Home() {
         code: data.code,
         clickCount: 0,
       });
-
     } catch (err) {
       setError(
         err instanceof Error ? err.message : "Something went wrong"
