@@ -37,15 +37,15 @@ export default function Home() {
         const [totalResponse, dailyResponse, topResponse] =
           await Promise.all([
             fetch(
-              `http://localhost:8080/api/links/${stats!.code}/stats`,
+              `https://url-shortener-n9nu.onrender.com/api/links/${stats!.code}/stats`,
               { cache: "no-store" }
             ),
             fetch(
-              `http://localhost:8080/api/links/${stats!.code}/daily-stats`,
+              `https://url-shortener-n9nu.onrender.com/api/links/${stats!.code}/daily-stats`,
               { cache: "no-store" }
             ),
             fetch(
-              "http://localhost:8080/api/stats/top?limit=10",
+              "https://url-shortener-n9nu.onrender.com/api/stats/top?limit=10",
               { cache: "no-store" }
             ),
           ]);
@@ -88,7 +88,7 @@ export default function Home() {
     setDailyStats([]);
 
     try {
-      const response = await fetch("http://localhost:8080/api/links", {
+      const response = await fetch("https://url-shortener-n9nu.onrender.com/api/links", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
