@@ -5,6 +5,7 @@ A full-stack URL shortening application built with **Java, Spring Boot, Next.js,
 🌐 **Live Demo:** [LinkShrink](https://url-shortener-tan-two.vercel.app)
 
 🚀 **Backend API:** [Render](https://url-shortener-n9nu.onrender.com)
+The backend runs on a free tier and may take about a minute to wake up.
 
 ---
 
