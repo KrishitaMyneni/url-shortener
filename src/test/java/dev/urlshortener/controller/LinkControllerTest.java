@@ -18,7 +18,9 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest(LinkController.class)
+@WebMvcTest(
+        value = LinkController.class,
+        properties = "app.base-url=https://url-shortener-n9nu.onrender.com")
 class LinkControllerTest {
 
     @Autowired
@@ -59,7 +61,7 @@ class LinkControllerTest {
                 .andExpect(jsonPath("$.originalUrl")
                         .value("https://github.com"))
                 .andExpect(jsonPath("$.shortUrl")
-                        .value("http://localhost:8080/test123"));
+                        .value("https://url-shortener-n9nu.onrender.com/test123"));
     }
 
     @Test
