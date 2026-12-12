@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type LinkStats = {
   code: string;
@@ -26,9 +26,11 @@ export default function Home() {
   const [shortUrl, setShortUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [copied, setCopied] = useState(false);
   const [stats, setStats] = useState<LinkStats | null>(null);
   const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
   const [topLinks, setTopLinks] = useState<TopLink[]>([]);
+  const copiedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Load Top 10 immediately and refresh every 3 seconds.
   useEffect(() => {
@@ -53,6 +55,12 @@ export default function Home() {
     const interval = setInterval(refreshTopLinks, 3000);
 
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
+    };
   }, []);
 
   // Refresh individual link analytics after a link is created.
@@ -101,6 +109,8 @@ export default function Home() {
     setLoading(true);
     setError("");
     setShortUrl("");
+    setCopied(false);
+    if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
     setStats(null);
     setDailyStats([]);
 
@@ -116,11 +126,22 @@ export default function Home() {
         }),
       });
 
-      const data = await response.json();
-
       if (!response.ok) {
-        throw new Error(data.error || "Could not create short link");
+        if (response.status === 400) {
+          setError("Please enter a valid http or https URL.");
+        } else if (response.status === 409) {
+          setError("That custom code is already taken. Try another.");
+        } else if (response.status === 429) {
+          setError("Too many requests. Please wait a moment and try again.");
+        } else {
+          setError(
+            "Something went wrong. The server may be waking up, please try again in a minute."
+          );
+        }
+        return;
       }
+
+      const data = await response.json();
 
       setShortUrl(data.shortUrl);
 
@@ -128,13 +149,21 @@ export default function Home() {
         code: data.code,
         clickCount: 0,
       });
-    } catch (err) {
+    } catch {
       setError(
-        err instanceof Error ? err.message : "Something went wrong"
+        "Something went wrong. The server may be waking up, please try again in a minute."
       );
     } finally {
       setLoading(false);
     }
+  }
+
+  async function copyShortUrl() {
+    await navigator.clipboard.writeText(shortUrl);
+    setCopied(true);
+
+    if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
+    copiedTimeout.current = setTimeout(() => setCopied(false), 2000);
   }
 
   const maxDailyClicks = Math.max(
@@ -173,7 +202,10 @@ export default function Home() {
           <input
             type="url"
             value={url}
-            onChange={(event) => setUrl(event.target.value)}
+            onChange={(event) => {
+              setUrl(event.target.value);
+              setError("");
+            }}
             placeholder="https://example.com/your/long/url"
             className="mb-6 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-4 text-white outline-none transition focus:border-cyan-400"
           />
@@ -185,7 +217,10 @@ export default function Home() {
           <input
             type="text"
             value={customCode}
-            onChange={(event) => setCustomCode(event.target.value)}
+            onChange={(event) => {
+              setCustomCode(event.target.value);
+              setError("");
+            }}
             placeholder="myLink123"
             className="mb-6 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-4 text-white outline-none transition focus:border-cyan-400"
           />
@@ -195,8 +230,13 @@ export default function Home() {
             disabled={loading || !url.trim()}
             className="w-full rounded-xl bg-cyan-500 px-6 py-4 font-bold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            {loading ? "Creating..." : "Shorten URL →"}
+            {loading ? "Shortening…" : "Shorten URL →"}
           </button>
+
+          <p className="mt-3 text-xs text-slate-500">
+            The server runs on a free tier and may take up to a minute to wake up
+            on the first request.
+          </p>
 
           {error && (
             <p className="mt-5 rounded-lg bg-red-500/10 p-4 text-red-400">
@@ -280,10 +320,10 @@ export default function Home() {
                 </a>
 
                 <button
-                  onClick={() => navigator.clipboard.writeText(shortUrl)}
+                  onClick={copyShortUrl}
                   className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400"
                 >
-                  Copy
+                  {copied ? "Copied!" : "Copy"}
                 </button>
               </div>
             </div>
@@ -298,12 +338,12 @@ export default function Home() {
           </h2>
 
           <p className="mb-6 text-sm text-slate-400">
-            Your most popular shortened links.
+            The most-clicked links across LinkShrink.
           </p>
 
           {topLinks.length === 0 ? (
             <p className="text-sm text-slate-400">
-              No links available yet.
+              No links yet. Create the first one above.
             </p>
           ) : (
             <div className="space-y-4">
@@ -319,8 +359,13 @@ export default function Home() {
                         #{index + 1} · {link.code}
                       </p>
 
-                      <p className="mt-1 truncate text-sm text-slate-400">
-                        {link.originalUrl}
+                      <p
+                        className="mt-1 truncate text-sm text-slate-400"
+                        title={link.originalUrl}
+                      >
+                        {link.originalUrl.length > 50
+                          ? `${link.originalUrl.slice(0, 50)}…`
+                          : link.originalUrl}
                       </p>
                     </div>
 
