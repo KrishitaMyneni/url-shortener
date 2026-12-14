@@ -2,15 +2,15 @@
 
 A full-stack URL shortening application built with **Java, Spring Boot, Next.js, PostgreSQL, and Redis**. Create short, shareable URLs and track clicks through a real-time analytics dashboard.
 
-🌐 **Live Demo:** [LinkShrink](https://url-shortener-tan-two.vercel.app)
+ **Live Site:** [LinkShrink](https://url-shortener-tan-two.vercel.app)
 
-🚀 **Backend API:** [Render](https://url-shortener-n9nu.onrender.com)
+ **Backend API:** [Render](https://url-shortener-n9nu.onrender.com)
 
 (The backend runs on a free tier and may take about a minute to wake up.)
 
 ---
 
-## ✨ Features
+## Features
 
 - **URL Shortening:** Convert long URLs into short, shareable links.
 - **Custom Short Codes:** Create personalized short URLs.
@@ -26,7 +26,7 @@ A full-stack URL shortening application built with **Java, Spring Boot, Next.js,
 
 ---
 
-## 🛠️ Tech Stack
+## Tech Stack
 
 | Category | Technologies |
 |---|---|
@@ -43,7 +43,7 @@ A full-stack URL shortening application built with **Java, Spring Boot, Next.js,
 
 ---
 
-## 🏗️ Architecture
+## Architecture
 
 ```mermaid
 flowchart TD
@@ -70,7 +70,7 @@ flowchart TD
 
 ---
 
-## 🔌 API Endpoints
+## API Endpoints
 
 | Method | Endpoint | Description |
 |---|---|---|
@@ -84,7 +84,7 @@ flowchart TD
 
 ---
 
-## ⚙️ Run Locally
+## Run Locally
 
 ### Prerequisites
 
@@ -155,7 +155,7 @@ Open:
 
 ---
 
-## 🧪 Testing
+## Testing
 
 ### Automated Tests
 
@@ -201,7 +201,7 @@ k6 run load-test.js
 
 ---
 
-## 📊 Monitoring
+## Monitoring
 
 The application exposes metrics through Spring Boot Actuator and Micrometer.
 
@@ -221,7 +221,7 @@ Local Prometheus:
 
 ---
 
-## 🔐 Security and Reliability
+## Security and Reliability
 
 - HTTP and HTTPS URL validation.
 - Custom short-code validation.
@@ -233,7 +233,7 @@ Local Prometheus:
 
 ---
 
-## ☁️ Deployment
+## Deployment
 
 | Component | Hosting |
 |---|---|
@@ -246,7 +246,7 @@ The application is deployed using separate frontend and backend services.
 
 ---
 
-## 👩‍💻 Author
+## Author
 
 **Krishita Myneni**
 
