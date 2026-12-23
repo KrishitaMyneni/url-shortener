@@ -7,15 +7,16 @@ type LinkStats = {
   clickCount: number;
 };
 
-type DailyStat = {
-  date: string;
-  clickCount: number;
-};
-
 type TopLink = {
   originalUrl: string;
   code: string;
   clickCount: number;
+};
+
+type CopyStar = {
+  id: number;
+  left: number;
+  top: number;
 };
 
 const API_URL = "https://url-shortener-n9nu.onrender.com";
@@ -26,11 +27,14 @@ export default function Home() {
   const [shortUrl, setShortUrl] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState<"idle" | "copied" | "failed">(
+    "idle"
+  );
+  const [copyStars, setCopyStars] = useState<CopyStar[]>([]);
   const [stats, setStats] = useState<LinkStats | null>(null);
-  const [dailyStats, setDailyStats] = useState<DailyStat[]>([]);
   const [topLinks, setTopLinks] = useState<TopLink[]>([]);
   const copiedTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const nextCopyStarId = useRef(0);
 
   // Load Top 10 immediately and refresh every 3 seconds.
   useEffect(() => {
@@ -63,22 +67,16 @@ export default function Home() {
     };
   }, []);
 
-  // Refresh individual link analytics after a link is created.
+  // Refresh click counts after a link is created.
   useEffect(() => {
     if (!stats?.code) return;
 
     async function refreshStats() {
       try {
-        const [totalResponse, dailyResponse] = await Promise.all([
-          fetch(
-            `${API_URL}/api/links/${stats!.code}/stats`,
-            { cache: "no-store" }
-          ),
-          fetch(
-            `${API_URL}/api/links/${stats!.code}/daily-stats`,
-            { cache: "no-store" }
-          ),
-        ]);
+        const totalResponse = await fetch(
+          `${API_URL}/api/links/${stats!.code}/stats`,
+          { cache: "no-store" }
+        );
 
         if (totalResponse.ok) {
           const data = await totalResponse.json();
@@ -87,11 +85,6 @@ export default function Home() {
             code: data.code,
             clickCount: data.clickCount,
           });
-        }
-
-        if (dailyResponse.ok) {
-          const data = await dailyResponse.json();
-          setDailyStats(data);
         }
       } catch {
         // Keep the last successfully loaded statistics.
@@ -109,10 +102,10 @@ export default function Home() {
     setLoading(true);
     setError("");
     setShortUrl("");
-    setCopied(false);
+    setCopyStatus("idle");
     if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
+    copiedTimeout.current = null;
     setStats(null);
-    setDailyStats([]);
 
     try {
       const response = await fetch(`${API_URL}/api/links`, {
@@ -158,44 +151,65 @@ export default function Home() {
     }
   }
 
-  async function copyShortUrl() {
-    await navigator.clipboard.writeText(shortUrl);
-    setCopied(true);
-
+  async function copyShortUrl(button: HTMLButtonElement) {
     if (copiedTimeout.current) clearTimeout(copiedTimeout.current);
-    copiedTimeout.current = setTimeout(() => setCopied(false), 2000);
+    copiedTimeout.current = null;
+
+    try {
+      await navigator.clipboard.writeText(shortUrl);
+    } catch {
+      setCopyStatus("failed");
+      copiedTimeout.current = setTimeout(() => {
+        setCopyStatus("idle");
+        copiedTimeout.current = null;
+      }, 2000);
+      return;
+    }
+
+    setCopyStatus("copied");
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const bounds = button.getBoundingClientRect();
+      setCopyStars((current) => [
+        ...current,
+        {
+          id: nextCopyStarId.current++,
+          left: bounds.left + bounds.width / 2,
+          top: bounds.top + bounds.height / 2,
+        },
+      ]);
+    }
+
+    copiedTimeout.current = setTimeout(() => {
+      setCopyStatus("idle");
+      copiedTimeout.current = null;
+    }, 2000);
   }
 
-  const maxDailyClicks = Math.max(
-    1,
-    ...dailyStats.map((item) => item.clickCount)
-  );
-
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-16 text-white">
+    <main className="relative z-10 min-h-screen bg-transparent px-6 py-16 text-text">
       <div className="mx-auto max-w-3xl">
 
         <header className="mb-16 text-center">
-          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-cyan-400">
+          <p className="mb-4 text-sm font-semibold uppercase tracking-[0.3em] text-muted">
             Simple · Fast · Powerful
           </p>
 
-          <h1 className="text-5xl font-bold tracking-tight sm:text-6xl">
-            Link<span className="text-cyan-400">Shrink.</span>
+          <h1 className="logo-glow text-5xl font-bold tracking-tight sm:text-6xl">
+            Link<span className="text-accent">Shrink.</span>
           </h1>
 
-          <p className="mt-5 text-lg text-slate-400">
+          <p className="mt-5 text-lg text-muted">
             Turn long URLs into short, shareable links.
           </p>
         </header>
 
-        <section className="rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
+        <section className="rounded-2xl border border-border bg-card p-8 shadow-[0_0_40px_rgba(255,255,255,0.04)]">
 
           <h2 className="mb-6 text-2xl font-semibold">
             Create your short link
           </h2>
 
-          <label className="mb-2 block text-sm text-slate-300">
+          <label className="mb-2 block text-sm text-muted">
             Destination URL
           </label>
 
@@ -207,10 +221,10 @@ export default function Home() {
               setError("");
             }}
             placeholder="https://example.com/your/long/url"
-            className="mb-6 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-4 text-white outline-none transition focus:border-cyan-400"
+            className="mb-6 w-full rounded-xl border border-border bg-bg px-4 py-4 text-text outline-none transition focus:border-accent"
           />
 
-          <label className="mb-2 block text-sm text-slate-300">
+          <label className="mb-2 block text-sm text-muted">
             Custom code (optional)
           </label>
 
@@ -222,24 +236,24 @@ export default function Home() {
               setError("");
             }}
             placeholder="myLink123"
-            className="mb-6 w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-4 text-white outline-none transition focus:border-cyan-400"
+            className="mb-6 w-full rounded-xl border border-border bg-bg px-4 py-4 text-text outline-none transition focus:border-accent"
           />
 
           <button
             onClick={createShortLink}
             disabled={loading || !url.trim()}
-            className="w-full rounded-xl bg-cyan-500 px-6 py-4 font-bold text-slate-950 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-xl bg-accent px-6 py-4 font-bold text-bg transition hover:bg-[#E5E5E5] disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? "Shortening…" : "Shorten URL →"}
           </button>
 
-          <p className="mt-3 text-xs text-slate-500">
+          <p className="mt-3 text-xs text-muted">
             The server runs on a free tier and may take up to a minute to wake up
             on the first request.
           </p>
 
           {error && (
-            <p className="mt-5 rounded-lg bg-red-500/10 p-4 text-red-400">
+            <p className="mt-5 rounded-lg bg-error/10 p-4 text-error">
               {error}
             </p>
           )}
@@ -247,65 +261,26 @@ export default function Home() {
           {stats && (
             <div className="mt-6 space-y-5">
 
-              <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-5">
-                <p className="text-sm text-cyan-400">
+              <div className="rounded-xl border border-border bg-card p-5 shadow-[0_0_40px_rgba(255,255,255,0.04)]">
+                <p className="text-sm text-accent">
                   Total clicks
                 </p>
 
-                <p className="mt-2 text-3xl font-bold">
+                <p className="mt-2 text-3xl font-bold text-accent">
                   {stats.clickCount}
                 </p>
 
-                <p className="mt-2 text-xs text-slate-500">
+                <p className="mt-2 text-xs text-muted">
                   Automatically updates every 3 seconds
                 </p>
-              </div>
-
-              <div className="rounded-xl border border-slate-700 bg-slate-950 p-5">
-                <h3 className="mb-5 text-lg font-semibold">
-                  Daily click analytics
-                </h3>
-
-                {dailyStats.length === 0 ? (
-                  <p className="text-sm text-slate-400">
-                    No clicks recorded yet.
-                  </p>
-                ) : (
-                  <div className="space-y-5">
-                    {dailyStats.map((item) => (
-                      <div key={item.date}>
-                        <div className="mb-2 flex justify-between text-sm">
-                          <span className="text-slate-300">
-                            {item.date}
-                          </span>
-
-                          <span className="font-semibold text-cyan-400">
-                            {item.clickCount} clicks
-                          </span>
-                        </div>
-
-                        <div className="h-3 overflow-hidden rounded-full bg-slate-800">
-                          <div
-                            className="h-full rounded-full bg-cyan-400 transition-all duration-500"
-                            style={{
-                              width: `${
-                                (item.clickCount / maxDailyClicks) * 100
-                              }%`,
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
               </div>
 
             </div>
           )}
 
           {shortUrl && (
-            <div className="mt-6 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-5">
-              <p className="mb-2 text-sm text-emerald-400">
+            <div className="mt-6 rounded-xl border border-yellow-400/40 bg-card p-5 shadow-[0_0_40px_rgba(255,255,255,0.04)]">
+              <p className="mb-2 text-sm text-yellow-400">
                 Your short link is ready!
               </p>
 
@@ -314,16 +289,20 @@ export default function Home() {
                   href={shortUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="break-all font-semibold text-white underline"
+                  className="break-all font-semibold text-text underline"
                 >
                   {shortUrl}
                 </a>
 
                 <button
-                  onClick={copyShortUrl}
-                  className="rounded-lg bg-emerald-500 px-4 py-2 font-semibold text-slate-950 hover:bg-emerald-400"
+                  onClick={(event) => copyShortUrl(event.currentTarget)}
+                  className="w-32 min-w-32 shrink-0 whitespace-nowrap rounded-lg bg-accent px-4 py-2 font-semibold text-bg transition hover:bg-[#E5E5E5]"
                 >
-                  {copied ? "Copied!" : "Copy"}
+                  {copyStatus === "copied"
+                    ? "Copied!"
+                    : copyStatus === "failed"
+                      ? "Copy failed"
+                      : "Copy"}
                 </button>
               </div>
             </div>
@@ -331,18 +310,18 @@ export default function Home() {
         </section>
 
         {/* TOP 10 LEADERBOARD */}
-        <section className="mt-10 rounded-2xl border border-slate-800 bg-slate-900 p-8 shadow-2xl">
+        <section className="mt-10 rounded-2xl border border-border bg-card p-8 shadow-[0_0_40px_rgba(255,255,255,0.04)]">
 
           <h2 className="mb-2 text-2xl font-bold">
             Top 10 Most-Clicked Links
           </h2>
 
-          <p className="mb-6 text-sm text-slate-400">
+          <p className="mb-6 text-sm text-muted">
             The most-clicked links across LinkShrink.
           </p>
 
           {topLinks.length === 0 ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-muted">
               No links yet. Create the first one above.
             </p>
           ) : (
@@ -350,17 +329,17 @@ export default function Home() {
               {topLinks.map((link, index) => (
                 <div
                   key={link.code}
-                  className="rounded-xl border border-slate-700 bg-slate-950 p-4"
+                  className="rounded-xl border border-border bg-card p-4 shadow-[0_0_40px_rgba(255,255,255,0.04)]"
                 >
                   <div className="flex items-center justify-between gap-3">
 
                     <div className="min-w-0">
-                      <p className="font-semibold text-cyan-400">
+                      <p className="font-semibold text-accent">
                         #{index + 1} · {link.code}
                       </p>
 
                       <p
-                        className="mt-1 truncate text-sm text-slate-400"
+                        className="mt-1 truncate text-sm text-muted"
                         title={link.originalUrl}
                       >
                         {link.originalUrl.length > 50
@@ -370,11 +349,11 @@ export default function Home() {
                     </div>
 
                     <div className="shrink-0 text-right">
-                      <p className="text-xl font-bold">
+                      <p                       className="text-xl font-bold text-accent">
                         {link.clickCount}
                       </p>
 
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-muted">
                         clicks
                       </p>
                     </div>
@@ -385,17 +364,47 @@ export default function Home() {
             </div>
           )}
 
-          <p className="mt-5 text-xs text-slate-500">
+          <p className="mt-5 text-xs text-muted">
             Leaderboard refreshes automatically every 3 seconds.
           </p>
 
         </section>
 
-        <footer className="mt-10 text-center text-sm text-slate-500">
+        <footer className="mt-10 text-center text-sm text-muted">
           Built with Next.js, Spring Boot, PostgreSQL and Redis.
         </footer>
 
       </div>
+      {copyStars.map((star) => (
+        <div
+          key={star.id}
+          aria-hidden="true"
+          className="copy-shooting-star"
+          style={{ left: star.left, top: star.top }}
+          onAnimationEnd={(event) => {
+            if (event.target === event.currentTarget) {
+              setCopyStars((current) =>
+                current.filter((item) => item.id !== star.id)
+              );
+            }
+          }}
+        >
+          <div className="copy-shooting-star__tail" />
+          <svg
+            className="copy-shooting-star__icon"
+            viewBox="0 0 24 24"
+            fill="#FACC15"
+          >
+            <path d="M12 2.5 14.93 8.44l6.57.95-4.75 4.63 1.12 6.54L12 17.47l-5.87 3.09 1.12-6.54L2.5 9.39l6.57-.95L12 2.5Z" />
+          </svg>
+          {[1, 2, 3, 4].map((sparkle) => (
+            <span
+              key={sparkle}
+              className={`copy-shooting-star__sparkle copy-shooting-star__sparkle--${sparkle}`}
+            />
+          ))}
+        </div>
+      ))}
     </main>
   );
 }
