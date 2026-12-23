@@ -1,30 +1,25 @@
-# 🔗 LinkShrink — URL Shortener
+# LinkShrink
 
-A full-stack URL shortening application built with **Java, Spring Boot, Next.js, PostgreSQL, and Redis**. Create short, shareable URLs and track clicks through a real-time analytics dashboard.
+A full-stack URL shortening application built with Java, Spring Boot, Next.js, PostgreSQL, and Redis. Create short, shareable URLs and watch clicks update live on an auto-refreshing dashboard.
 
- **Live Site:** [LinkShrink](https://url-shortener-tan-two.vercel.app)
+**Live Site:** [LinkShrink](https://url-shortener-tan-two.vercel.app/)
 
- **Backend API:** [Render](https://url-shortener-n9nu.onrender.com)
+**Backend API:** [Render](https://url-shortener-n9nu.onrender.com/)
 
-(The backend runs on a free tier and may take about a minute to wake up.)
-
----
+*(The backend runs on a free tier and may take about a minute to wake up.)*
 
 ## Features
 
 - **URL Shortening:** Convert long URLs into short, shareable links.
 - **Custom Short Codes:** Create personalized short URLs.
 - **Fast Redirects:** Redis caching for frequently accessed links.
-- **Click Tracking:** Track total clicks for every shortened URL.
-- **Daily Analytics:** View click statistics by day.
-- **Top Links:** Dashboard leaderboard showing the 10 most-clicked links.
+- **Click Tracking:** Total clicks for every shortened URL, auto-refreshing on the page.
+- **Top Links:** Leaderboard of the 10 most-clicked links across LinkShrink.
 - **Asynchronous Processing:** Redis Streams for background click-event processing.
 - **Rate Limiting:** Per-IP limits for URL creation and redirects.
 - **URL Validation:** Validate destination URLs and custom codes.
 - **Monitoring:** Prometheus metrics and Grafana dashboards.
 - **Automated Testing:** Unit tests, integration tests, and load testing.
-
----
 
 ## Tech Stack
 
@@ -41,23 +36,7 @@ A full-stack URL shortening application built with **Java, Spring Boot, Next.js,
 | CI/CD | GitHub Actions |
 | Deployment | Render, Vercel |
 
----
-
 ## Architecture
-
-```mermaid
-flowchart TD
-    A[User / Browser] --> B[Next.js Frontend]
-    B --> C[Spring Boot REST API]
-    C --> D[(PostgreSQL)]
-    C --> E[(Redis Cache)]
-    C --> F[Redis Streams]
-    F --> G[Background Worker]
-    G --> D
-    C --> H[Micrometer Metrics]
-    H --> I[Prometheus]
-    I --> J[Grafana]
-```
 
 ### Redirect Flow
 
@@ -66,9 +45,7 @@ flowchart TD
 3. If not cached, PostgreSQL is queried.
 4. The original URL is returned as an HTTP 302 redirect.
 5. A click event is published to Redis Streams.
-6. A background worker processes events and updates click analytics.
-
----
+6. A background worker processes events and updates click counts.
 
 ## API Endpoints
 
@@ -77,12 +54,9 @@ flowchart TD
 | POST | `/api/links` | Create a shortened URL |
 | GET | `/{code}` | Redirect to original URL |
 | GET | `/api/links/{code}/stats` | Get total click statistics |
-| GET | `/api/links/{code}/daily-stats` | Get daily click statistics |
 | GET | `/api/stats/top?limit=10` | Get top clicked links |
 | GET | `/actuator/health` | Application health check |
 | GET | `/actuator/prometheus` | Prometheus metrics |
-
----
 
 ## Run Locally
 
@@ -104,11 +78,9 @@ cd url-shortener
 
 ### 2. Configure environment variables
 
-Create a `.env` file in the project root.
+Create a `.env` file in the project root and set these using your own database and Redis credentials:
 
-Configure the following variables using your own database and Redis credentials:
-
-```env
+```
 DB_PASSWORD=your_database_password
 
 REDIS_HOST=your_redis_host
@@ -124,9 +96,7 @@ Never commit your `.env` file.
 docker compose up --build
 ```
 
-The backend runs at:
-
-`http://localhost:8080`
+The backend runs at http://localhost:8080
 
 ### 4. Start the frontend
 
@@ -139,7 +109,7 @@ npm install
 
 Configure the frontend API URL for local development as:
 
-```env
+```
 NEXT_PUBLIC_API_URL=http://localhost:8080
 ```
 
@@ -149,21 +119,13 @@ Start the development server:
 npm run dev
 ```
 
-Open:
-
-`http://localhost:3000`
-
----
+Open http://localhost:3000
 
 ## Testing
 
 ### Automated Tests
 
-The backend uses:
-
-- JUnit 5
-- Mockito
-- Testcontainers
+The backend uses JUnit 5, Mockito, and Testcontainers.
 
 ### Load Testing with k6
 
@@ -172,7 +134,7 @@ Load tests were executed locally using Grafana k6.
 **Health Check Test**
 
 | Metric | Result |
-|---|---:|
+|---|---|
 | Virtual Users | 10 |
 | Duration | 30 seconds |
 | Requests | 190 |
@@ -183,7 +145,7 @@ Load tests were executed locally using Grafana k6.
 **Redirect Test**
 
 | Metric | Result |
-|---|---:|
+|---|---|
 | Virtual Users | 5 |
 | Duration | 20 seconds |
 | Requests | 60 |
@@ -199,39 +161,27 @@ Run the redirect test:
 k6 run load-test.js
 ```
 
----
-
 ## Monitoring
 
-The application exposes metrics through Spring Boot Actuator and Micrometer.
-
-Prometheus collects application metrics, while Grafana provides dashboards for:
+The application exposes metrics through Spring Boot Actuator and Micrometer. Prometheus collects them, and Grafana provides dashboards for:
 
 - Total HTTP requests
 - HTTP request rate
 - Failed HTTP requests
 
-Local Grafana dashboard:
+Local Grafana dashboard: http://localhost:3001
 
-`http://localhost:3001`
-
-Local Prometheus:
-
-`http://localhost:9090`
-
----
+Local Prometheus: http://localhost:9090
 
 ## Security and Reliability
 
-- HTTP and HTTPS URL validation.
-- Custom short-code validation.
-- Collision detection during random code generation.
-- Redis caching with expiration.
-- Per-IP rate limiting.
-- Asynchronous click-event processing.
-- Environment-based secret configuration.
-
----
+- HTTP and HTTPS URL validation
+- Custom short-code validation
+- Collision detection during random code generation
+- Redis caching with expiration
+- Per-IP rate limiting
+- Asynchronous click-event processing
+- Environment-based secret configuration
 
 ## Deployment
 
@@ -244,14 +194,8 @@ Local Prometheus:
 
 The application is deployed using separate frontend and backend services.
 
----
-
 ## Author
 
 **Krishita Myneni**
 
 GitHub: [KrishitaMyneni](https://github.com/KrishitaMyneni)
-
----
-
-⭐ If you find this project interesting, feel free to explore the repository!
